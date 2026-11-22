@@ -503,15 +503,25 @@ fun CouiLiquidGlassBottomBar(
 
 ---
 
-### 6.4 Real-Time 120fps `SurfaceView` Hardware Blur (`SurfaceControl` Effect Layers), Full-Width Frosted Top Header + `44.dp` Search Pill & Anchored Glass Flyout Menus
+### 6.4 Real-Time 120fps `SurfaceView` Hardware Blur (`SurfaceControl` Effect Layers), Edge-to-Edge Frosted Top Header + `40.dp` Settings Search Capsule & Anchored Glass Flyout Menus
 
 When building floating Liquid Glass UI over a `SurfaceView` (Chromium, video players, maps), HWUI `OplusViewBackgroundRenderEffect` / `RenderEffect` only captures the Activity window canvas and misses the punched-out `SurfaceView`, turning muddy gray. Instead, attach child `SurfaceControl` effect layers directly to every live `SurfaceView.getSurfaceControl()` (adapted from `InstaGlass/VideoBlur.kt`) paired with `Kyant0/AndroidLiquidGlass` (`HighlightStyle.Default` 45° directional SDF rim lighting + `ColorFilter.vibrancy()` `saturation = 1.5f`):
 
-- **Calibrated Blur Radii:** `10.dp` (`~32px` @ 520dpi) on the bottom 3-piece floating nav bar and full-width top frosted header; `13.dp` on the anchored `20.dp`-squircle flyout card. Avoid `>=22.dp` which smears underlying content into dull opaque gray.
-- **Full-Width Top Frosted Header + Nested `44.dp` ColorOS 17 File Manager / Settings Search Pill (Zero Corner Leaks):**
-  - Never blur only the inner rounded address pill over a `SurfaceView`: doing so exposes raw unblurred scrolling webpage elements around the pill's rounded corners while the status bar clips abruptly above.
-  - Instead, bind `SLOT_TOP_HEADER` to the full-width top header container (`ID_CONTROL_CONTAINER`) with **`cornerRadius = 0px` (full-bleed edge-to-edge)** and `10.dp` `SurfaceControl` blur, topped by a luminous frosted glass header drawable (`#8AFFFFFF` Light / `#7A18181C` Dark + seamless `#F5F7FA`/`#141416` status bar + whisper-thin `0.5.dp` `#0E000000` bottom edge).
-  - Nest the inner address/search bar as a sleek **`44.dp` full capsule** (`16.dp` horizontal margins, `14.dp` horizontal inner padding, `#A8EDF0F5` Light / `#8F28282E` Dark elevated frosted tint, `Kyant0/AndroidLiquidGlass` 45° top-left specular sheen & rim, exact `20.dp` `1.85.dp`-stroke ColorOS 17 search magnifying glass on the left, `15.5.sp` Regular `#191919`/`#F2FFFFFF` URL text, **no Cancel button**).
+- **Calibrated Blur Radii:** `10.dp` (`~32px` @ 520dpi) on the bottom 3-piece floating nav bar; `16.dp` on the edge-to-edge top header (it sits under a heavier frost tint); `13.dp` on the anchored `20.dp`-squircle flyout card. Avoid `>=22.dp` on small glass pieces, which smears underlying content into dull opaque gray.
+- **Edge-to-Edge Frosted Top Header from `y = 0` + `40.dp` ColorOS 17 Settings Search Capsule (`settings-search-example.jpg`, verified 1:1 at `1200×2670`):**
+  - Never blur only the inner rounded pill: raw scrolling content leaks around its corners. Bind the blur slot to the **full-width header container** with a `0px` corner and a `16.dp` blur.
+  - **The status bar must frost too.** A `SurfaceControl` blur can only sample what the `SurfaceView` renders, so the `SurfaceView` must start at `y = 0`. If the host (e.g. Chromium's `EdgeToEdgeBaseLayout`) pads its content by the status-bar inset, drop that top inset for this screen. Then re-apply it as top padding on the toolbar container, and add it to the content offset / top-controls height so the page still starts below the header at scroll-top. Make the window status bar `TRANSPARENT` and any edge-to-edge status-bar paint transparent.
+  - **Header frost:** `#B8ECEDF0` Light / `#A6101012` Dark plus a vertical sheen (`#33FFFFFF` → `#00FFFFFF` @ 0.42 → `#0E1A2030`), so it reads ≈`243` at the status bar and ≈`230` around the capsule over white content.
+  - **Capsule:** `40.dp` full capsule, top `4.3.dp` below the status bar, `16.dp` side margins; `#E0FFFFFF` Light / `#8C2C2C31` Dark fill; bright `0.85.dp` specular rim strongest at **both** top and bottom edges (`#FFFFFFFF` → `#66FFFFFF` → `#F2FFFFFF`); only a `#07000000` contour (no dark outline).
+  - **Icon and text:** ColorOS 17 lens `r = 6.45.dp` (to stroke center), `1.55.dp` round stroke, 45° handle ending at `1.99 r`, `#686D74` Light / `#B3FFFFFF` Dark. Centre the **visual bbox** (lens + handle), not the lens. Lens left edge `13.dp` inside the capsule, text starting `56.dp` from it, `15.5.sp`, zero Cancel button.
+  - **Ambient shadow:** HWUI may ignore `BlurMaskFilter` on hardware canvases. Rasterize the shadow **once per capsule size** into an `ALPHA_8` bitmap with a software `Canvas` (`13.dp` blur, `5.dp` side inset), then blit it tinted at ≈`#18` alpha, offset `3.5.dp` down, after `canvas.clipOutPath(capsule)` so it never darkens the translucent glass. Do not use View elevation shadows under translucent glass.
+  - **Strip host chrome behind the capsule:** host-drawn location-bar backgrounds, clips to an inset background rect, theme-colour toolbar fills, hairlines and compositor-side toolbar colours. Remove them at the draw call when the host re-animates their alpha. Audit every descendant of the capsule for opaque backgrounds (keep `RippleDrawable`s).
+  - **Hosting rules learned the hard way:**
+    - Host the header glass in your **own non-clickable child view**, never in a background the host keeps resetting (`setBackground(null)` churn = flicker + re-installs).
+    - Append that view **last** with `translationZ = -1` rather than inserting at index 0, because hosts address children by index.
+    - Make `onMeasure` report `0` on the `AT_MOST` pass and take the exact size on the `EXACTLY` re-measure, so it never grows a wrap-content container.
+    - Hide host buttons with an **invertible** `scale = 0.001f`, not `0f`: a scale-0 matrix makes hit-testing fall back to layout bounds, and invisible buttons then swallow taps on the capsule.
+    - Fade the capsule and shadow with the host's location-bar alpha (e.g. an NTP with its own search box).
 - **120fps Thermal & CPU Hygiene (Zero Per-Frame Churn):**
   - Allocate `SurfaceControl.Transaction` **lazily** only when crop, visibility, corner radius, or blur radius actually change — never create+close a JNI transaction on steady-state scroll frames.
   - Cache `LinearGradient` specular sheen and rim shaders by `(width, height, isDark)` instead of allocating inside `onDraw()`.
