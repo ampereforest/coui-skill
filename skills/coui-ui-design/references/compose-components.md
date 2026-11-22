@@ -364,35 +364,164 @@ Key physics constants (1:1 port of ColorOS 17 `COUIRecyclerView` / `SpringOverSc
 
 ---
 
-## 6. `AndroidLiquidGlass` & `ColorOsToolbarGlass` Floating Pill Docks
+## 6. ColorOS 17 Liquid Glass Floating Navigation Bar (`COUIBottomFloatingNavigationBar`), Floating Toolbar & Refractive Droplet Tab Bar
 
-For media viewers, dark galleries, and floating bottom navigation bars, pair `Kyant0/Capsule`'s `ContinuousCapsule` / `Capsule()` with `Kyant0/AndroidLiquidGlass` `drawBackdrop(...)` and `ColorOsToolbarGlass` fallback material:
+Synthesized 1:1 from `suqi8/coui` (`FloatingNavigationBar.kt`, `FloatingToolbar.kt`, `.claude/skills/coui-app/references/scaffold.md`), `QWEA0/Liquid-Glass-Android` (`LiquidGlassTabBar.kt`, `GlassLensRenderer.kt`, `LIQUID_GLASS_V2.md`), and `Kyant0/AndroidLiquidGlass`:
+
+### 6.1 Physical Metrics & Material Specification (`COUIBottomFloatingNavigationBar` / `FloatingNavigationBarDefaults`)
+
+- **Capsule Container:** `Height = 56.dp`, `CornerRadius = 28.dp` (`CapsuleWeight = 1.0f` superellipse/capsule), `HorizontalPadding = 12.dp` inner padding, `ItemSpacing = 8.dp`, floating `HorizontalOutSidePadding = 16.dp` and `VerticalOutSidePadding = 16.dp` above `WindowInsets.navigationBars` / `captionBar`.
+- **Navigation Items (`FloatingNavigationBarItem`):** 2 to 5 items, each `ItemMaxWidth = 70.dp` (shrinking equally if available width is smaller) × `ItemHeight = 48.dp` centered vertically in the `56.dp` capsule; `IconSize = 24.dp` (`IconTopPadding = 4.dp`), `LabelTopSpacing = 2.dp`, `LabelTextSize = 10.dp` (fixed `dp2px(10)` so font scale never clips labels); optional `LargeIconSize = 40.dp` rising `LargeIconOverflow = 14.dp` (`10.dp` above the capsule).
+- **Item Colors:** Selected = `labelPrimary` (`#E6000000` light / `#E6FFFFFF` dark) or brand accent `#0080FF` / `#1A8CFF`; Unselected = `labelPrimary.copy(alpha = 0xB8 / 255f)` (`#B8000000` / `#B8FFFFFF`); Disabled = `#42000000` / `#4DFFFFFF`.
+- **Slide-to-Select & Whole-Capsule Touch Motion:** Tapping an item or sliding a finger across the capsule updates `slideTarget` continuously as the finger moves and invokes `onClick` on the item where the finger lifts (`onMenuTouchMove`). Individual items have **no press ripple mask**; instead, the entire capsule responds with `couiTouchMotion` press scale & rubber-band drag-follow plus `SpotLightType.OpaqueMedium2` touch spotlight under the finger.
+- **Expansion Slot & SDF Metaball Merge (`SearchBarMetaballShader`):** Optional `56.dp` (`ExpansionSlotSize`) accessory button (e.g., search or new tab) sits `12.dp` (`ExpansionSpacing`) beside the capsule. Showing/hiding animates via melt-ball spring (`response = 0.55f, bounce = 0.35f`), scaling `0.5f <-> 1.0f`, fading alpha linearly from `50%` capsule overlap, and rendering a real-time SDF metaball neck connecting the capsule and accessory while they overlap.
+- **Show / Hide Springs:** `visible` animates alpha (`response = 0.2f`), scale `0.8f <-> 1.0f` (`response = 0.35f, bounce = 0.35f`), and `30px` (`HiddenBlurRadiusPx`) foreground blur (`response = 0.3f`).
+- **COUI 17 Bottom-Bar Material (`TYPE_FRAMEWORK_BOTTOM_BAR` + `TYPE_FRAMEWORK_CAPSULE_3` + Caustic Shadow):**
+  - **Backdrop Blur (`25px`):** Sampled from `LocalMaterialBackdrop` (recorded from the page content container via `Modifier.layerBackdrop(backdrop)` **outside** the bottom bar slot so the bar never self-samples):
+    - **Light Mode:** `blurRadiusPx = 25f`, `layer1 = Color(0xB3666666)` (`BlendMode.ColorDodge`), `layer2 = Color(0x99F5F5F5)` (`BlendMode.Luminosity`), opaque fallback `#FAFAFA` (`?couiColorBar`).
+    - **Dark Mode:** `blurRadiusPx = 25f`, `layer1 = Color(0x80666666)` (`BlendMode.Overlay`), `layer2 = Color(0xB3262626)` (`BlendMode.Luminosity`), opaque fallback `#1E1E1E` (`?couiColorBar`).
+  - **Specular Rim & Inner Shadow (`ShadowEdgeShader`):**
+    - `FloatingNavigationBar` (`TYPE_FRAMEWORK_CAPSULE_3`): Light `StrokeEffectParams(edgeAlpha = 0.25f, edgeWidth = 2.5f, edgeAngle = 0f, shadowFadeScale = 0.1f, shadowFadeIn = 1f, shadowFadeOut = 1f)`, Dark `StrokeEffectParams(0.8f, 2.5f, 0f, 0.03f, 1f, 1f)`.
+    - `FloatingToolbar` (`44.dp` capsule in `76.dp` height, `TYPE_FRAMEWORK_CAPSULE_5`): Light `StrokeEffectParams(0.2f, 2.3f, 0f, 0.1f, 1f, 1f)`, Dark `StrokeEffectParams(0.8f, 2.5f, 0f, 0.03f, 1f, 1f)`, attach spring `response = 0.5f, bounce = 0.4f`, detach spring `response = 0.25f, bounce = 0f`.
+  - **Caustic Drop Shadow:** `Shadow(radius = 24.dp, color = Color.Black, offset = DpOffset(0.dp, radius * 0.2f), alpha = 45f / 255f)`.
+
+### 6.2 `suqi8/coui` Page Backdrop Wiring (`CouiPageScaffold` + `FloatingNavigationBar`)
+
+```kotlin
+// Always place bottomBar / floatingToolbar OUTSIDE the Modifier.layerBackdrop(backdrop) box
+// and provide LocalMaterialBackdrop so the bar blurs the page behind it without self-sampling:
+val backdrop = rememberPageBackdrop()
+val materialBackdrop = rememberMaterialBackdropProvider(backdrop)
+
+Scaffold(
+    bottomBar = {
+        CompositionLocalProvider(
+            LocalPageBackdrop provides backdrop,
+            LocalMaterialBackdrop provides materialBackdrop,
+        ) {
+            FloatingNavigationBar(
+                expansion = {
+                    FloatingNavigationBarAccessory(onClick = onSearch) {
+                        Icon(COUIIcons.Search, contentDescription = null)
+                    }
+                },
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    FloatingNavigationBarItem(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        icon = tab.icon,
+                        label = tab.label,
+                    )
+                }
+            }
+        }
+    },
+) { innerPadding ->
+    Box(
+        Modifier
+            .fillMaxSize()
+            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+    ) {
+        // Scrollable page content...
+    }
+}
+```
+
+### 6.3 Standalone Jetpack Compose / View Implementation (`Kyant0/AndroidLiquidGlass` + `QWEA0/Liquid-Glass-Android` Droplet Lens)
+
+When building a ColorOS 17 Liquid Glass bottom navigation bar or browser toolbar without `suqi8/coui` KMP dependencies, combine `ColorOsToolbarGlass` (`25px` backdrop blur + ColorDodge/Overlay + Luminosity dual-tint layers + caustic drop shadow + `0.75.dp` specular rim) with an optional **interactive refractive glass droplet indicator** (`QWEA0/Liquid-Glass-Android` `LiquidGlassTabBar` / `GlassLensRenderer` 2.0):
+
+- **Droplet Optical Profile:** Clear magnifying glass pill (`cornerRadius = 999f`, `enableBackdropBlur = false` so icons beneath the droplet remain sharp while refracting at the bevel edges, `bevelWidth = 8.dp`, `refractionHeight = 4.dp`, `dispersionStrength = 0.04f`, dual-lobe `pow(dot(N, -L), 4.5)` `2px` specular rim at `30° / 210°`).
+- **Liquid Stretch & Drag Physics:** Switching tabs animates over `380ms` with `OvershootInterpolator(1.1f)` and volume-preserving liquid stretch (`stretch = 0.22f * min(1f, |dist| / (tabWidth * 3f))`, `scaleX = 1f + stretch * sin(pi * min(1.15f * t, 1f))`, `scaleY = 1f - 0.55f * stretch * s`), clamping `translationX` via `clampDropletX(x, scaleX)` so the stretched droplet never samples outside the bar bounds. Holding and dragging bulges the droplet (`scaleX = 1.06f, scaleY = 1.06f`) and snaps to the nearest tab on release.
 
 ```kotlin
 object ColorOsToolbarGlass {
-    fun fallbackColor(container: Color, surface: Color): Color = container.compositeOver(surface)
-    fun firstTint(darkTheme: Boolean): Int = if (darkTheme) 0x80666666.toInt() else 0xB3666666.toInt()
-    fun luminosityTint(darkTheme: Boolean): Int = if (darkTheme) 0xB3262626.toInt() else 0x99F5F5F5.toInt()
     const val BlurRadiusPx: Float = 25f
+    fun firstTint(darkTheme: Boolean): Color = if (darkTheme) Color(0x80666666) else Color(0xB3666666)
+    fun firstBlendMode(darkTheme: Boolean): BlendMode = if (darkTheme) BlendMode.Overlay else BlendMode.ColorDodge
+    fun luminosityTint(darkTheme: Boolean): Color = if (darkTheme) Color(0xB3262626) else Color(0x99F5F5F5)
+    fun fallbackBarColor(darkTheme: Boolean): Color = if (darkTheme) Color(0xFF1E1E1E) else Color(0xFFFAFAFA)
 }
 
-// Modifier pipeline on a Capsule() floating dock:
-Modifier
-    .windowInsetsPadding(WindowInsets.navigationBars)
-    .padding(horizontal = 20.dp, vertical = 12.dp)
-    .drawBackdrop(
-        backdrop = backdrop,
-        shape = { ContinuousCapsule },
-        effects = {
-            vibrancy()
-            blur(25f) // ColorOsToolbarGlass.BlurRadiusPx
-            lens(refractionHeight = 16.dp.toPx(), refractionAmount = 32.dp.toPx(), depthEffect = true)
-        },
-        onDrawSurface = {
-            drawRect(if (darkTheme) Color(0x991E1E1E) else Color(0xCCF5F5F5))
-        },
+@Composable
+fun CouiLiquidGlassBottomBar(
+    backdrop: Backdrop,
+    darkTheme: Boolean = CouiTheme.colors.isDark,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .height(56.dp)
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { ContinuousCapsule },
+                effects = {
+                    vibrancy()
+                    blur(ColorOsToolbarGlass.BlurRadiusPx)
+                    lens(
+                        refractionHeight = 12.dp.toPx(),
+                        refractionAmount = 24.dp.toPx(),
+                        depthEffect = true,
+                    )
+                },
+                highlight = {
+                    Highlight(
+                        width = 0.85.dp,
+                        alpha = if (darkTheme) 0.80f else 0.35f,
+                        style = HighlightStyle.Default,
+                    )
+                },
+                shadow = {
+                    Shadow(
+                        radius = 24.dp,
+                        offset = DpOffset(0.dp, 4.8.dp),
+                        color = Color.Black.copy(alpha = 45f / 255f),
+                    )
+                },
+                onDrawSurface = {
+                    drawRect(
+                        color = ColorOsToolbarGlass.firstTint(darkTheme),
+                        blendMode = ColorOsToolbarGlass.firstBlendMode(darkTheme),
+                    )
+                    drawRect(
+                        color = ColorOsToolbarGlass.luminosityTint(darkTheme),
+                        blendMode = BlendMode.Luminosity,
+                    )
+                },
+            )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
     )
+}
 ```
+
+---
+
+### 6.4 Real-Time 120fps `SurfaceView` Hardware Blur (`SurfaceControl` Effect Layers) & Anchored Glass Flyout Menus
+
+When floating a 3-piece ColorOS 17 Liquid Glass bottom bar or flyout menu over a **`SurfaceView`** (Chromium `CompositorView`, ExoPlayer/Media3 video, camera preview, or MapView), HWUI's window-canvas `RenderEffect` / `OplusViewBackgroundRenderEffect` only samples the transparent hole punched by `SurfaceView`, turning the glass muddy gray with zero blur.
+
+1. **SurfaceFlinger Effect Layer Blur (Android 12+ / API 31+):**
+   - For each floating glass piece (`leftCircle`, `centerPill`, `rightCircle`, and `flyoutCard`) and each live `SurfaceView` in the window, create a child `SurfaceControl` effect layer (`SurfaceControl.Builder().setParent(sv.surfaceControl)` + `setEffectLayer()`).
+   - On `ViewTreeObserver.OnPreDrawListener`, compute each piece's window bounds relative to `sv` (compensating for accumulated view `scaleX`/`scaleY`) and commit `setCrop`, `setCornerRadius`, `setBackgroundBlurRadius(dp(22..24))`, `setLayer(2 + slot)`, and `setVisibility(true)` via `rootSurfaceControl.applyTransactionOnDraw(tx)` only when dirty.
+   - Draw bright airy frosted glass tint on top inside the Activity window (`0xC2F9FAFC` Light / `0x9C1E1E20` Dark) + subtle `0.75dp` outer hairline contour (`0x1A000000` Light / `0x26FFFFFF` Dark) + `1.0dp` bright inner specular rim (`0xFAFFFFFF` Light / `0x70FFFFFF` Dark) + diffuse `12.dp` elevation shadow (`spotShadowColor = 0x38000000`) so glass edges remain crisp over both pure white pages and dark colorful media.
+2. **Active Tab Visual Grammar (Gallery Parity):**
+   - Never leave a permanent opaque circle/pill behind the selected tab at rest (`dropletAlpha = 0f`).
+   - Selected item = **filled solid `#191919` icon + bold `#191919` label** (`#F5FFFFFF` Dark). Unselected items = **outline `#666666` icon + regular label** (`#99FFFFFF` Dark).
+   - Animate the frosted glass droplet strictly during active press/horizontal drag and fade it cleanly back to `0f` on release.
+3. **Bottom-Right Anchored ColorOS 17 Glass Flyout Menu:**
+   - Render a `232.dp`-wide `20.dp` squircle frosted glass card (`0xDCF8FAFC` Light / `0xD6222224` Dark + dedicated `SurfaceControl` blur slot) positioned `10.dp` above the detached bottom-right `Menu` circle (`16.dp` end margin).
+   - Pivot open/close animations at `(cardWidth - 28.dp, cardHeight)` (directly from the `Menu` circle center): open `0.64 → 1.0` over `260ms` with `OvershootInterpolator(0.95f)`; close `1.0 → 0.76` over `170ms` with `DecelerateInterpolator(1.6f)`.
+4. **R8-Safe Scroll-Under Settings Top-Bar Blur & Seamless Status Bar (View/XML Injection):**
+   - When restyling an R8-obfuscated Material `CoordinatorLayout` + `AppBarLayout` Settings screen into ColorOS 17:
+     - Clear `AppBarLayout`'s `statusBarForeground` `Drawable` and `CoordinatorLayout`'s `mStatusBarBackground` `Drawable` (inspect obfuscated fields if needed) + set `appBar.setWillNotDraw(true)` so Material's `colorSurfaceContainer` (`#E6E8F0`) cannot tint the top status bar strip.
+     - Replace `FragmentContainerView`'s `CoordinatorLayout.LayoutParams` with a fresh `(MATCH_PARENT, MATCH_PARENT)` instance to cleanly drop `AppBarLayout$ScrollingViewBehavior` so preference cards scroll to `y = 0` directly behind a `0.5x` `RenderNode` + Gaussian blur + AGSL vertical smoothstep feather overlay (`CouiTopProgressiveBlurView`) and floating `40.dp` Liquid Glass circular back button.
 
 ---
 
