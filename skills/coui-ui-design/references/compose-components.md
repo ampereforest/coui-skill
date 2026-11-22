@@ -503,7 +503,23 @@ fun CouiLiquidGlassBottomBar(
 
 ---
 
-### 6.4 Real-Time 120fps `SurfaceView` Hardware Blur (`SurfaceControl` Effect Layers) & Anchored Glass Flyout Menus
+### 6.4 Real-Time 120fps `SurfaceView` Hardware Blur (`SurfaceControl` Effect Layers), Full-Width Frosted Top Header + `44.dp` Search Pill & Anchored Glass Flyout Menus
+
+When building floating Liquid Glass UI over a `SurfaceView` (Chromium, video players, maps), HWUI `OplusViewBackgroundRenderEffect` / `RenderEffect` only captures the Activity window canvas and misses the punched-out `SurfaceView`, turning muddy gray. Instead, attach child `SurfaceControl` effect layers directly to every live `SurfaceView.getSurfaceControl()` (adapted from `InstaGlass/VideoBlur.kt`) paired with `Kyant0/AndroidLiquidGlass` (`HighlightStyle.Default` 45° directional SDF rim lighting + `ColorFilter.vibrancy()` `saturation = 1.5f`):
+
+- **Calibrated Blur Radii:** `10.dp` (`~32px` @ 520dpi) on the bottom 3-piece floating nav bar and full-width top frosted header; `13.dp` on the anchored `20.dp`-squircle flyout card. Avoid `>=22.dp` which smears underlying content into dull opaque gray.
+- **Full-Width Top Frosted Header + Nested `44.dp` ColorOS 17 File Manager / Settings Search Pill (Zero Corner Leaks):**
+  - Never blur only the inner rounded address pill over a `SurfaceView`: doing so exposes raw unblurred scrolling webpage elements around the pill's rounded corners while the status bar clips abruptly above.
+  - Instead, bind `SLOT_TOP_HEADER` to the full-width top header container (`ID_CONTROL_CONTAINER`) with **`cornerRadius = 0px` (full-bleed edge-to-edge)** and `10.dp` `SurfaceControl` blur, topped by a luminous frosted glass header drawable (`#8AFFFFFF` Light / `#7A18181C` Dark + seamless `#F5F7FA`/`#141416` status bar + whisper-thin `0.5.dp` `#0E000000` bottom edge).
+  - Nest the inner address/search bar as a sleek **`44.dp` full capsule** (`16.dp` horizontal margins, `14.dp` horizontal inner padding, `#A8EDF0F5` Light / `#8F28282E` Dark elevated frosted tint, `Kyant0/AndroidLiquidGlass` 45° top-left specular sheen & rim, exact `20.dp` `1.85.dp`-stroke ColorOS 17 search magnifying glass on the left, `15.5.sp` Regular `#191919`/`#F2FFFFFF` URL text, **no Cancel button**).
+- **120fps Thermal & CPU Hygiene (Zero Per-Frame Churn):**
+  - Allocate `SurfaceControl.Transaction` **lazily** only when crop, visibility, corner radius, or blur radius actually change — never create+close a JNI transaction on steady-state scroll frames.
+  - Cache `LinearGradient` specular sheen and rim shaders by `(width, height, isDark)` instead of allocating inside `onDraw()`.
+  - Cache `SurfaceView` lookups (`<= 2Hz` rescan) and throttle non-urgent toolbar/view-tree styling walks (`<= 12Hz`).
+- **3-Piece Floating Bottom Nav Bar (`58.dp` height, `16.dp` horizontal margin, `12.dp` gaps):**
+  - Left detached `58.dp` glass circle (`Back`, `23.5.dp` stock `coui_back_arrow_normal` `2.15.dp` stroke), center frosted capsule (`Search`, `Home`, `Tabs` — `22.dp` geometric icons, filled negative-space `#141414` active icon + bold label, outline `#555555` inactive icons, zero resting pill blob), right detached `58.dp` glass circle (`Menu`, `22.5.dp` 3-bar icon).
+  - Glass surface over live `SurfaceControl` blur: `#86FFFFFF` Light / `#781E1E22` Dark + `0.65.dp` outer contour (`#18000000` / `#26FFFFFF`) + `1.05.dp` inner specular rim (`#FFFFFFFF`).
+- **Bottom-Right Anchored Flyout Card:** `232.dp` wide, `20.dp` squircle, `#C4FFFFFF` Light / `#C6202024` Dark over `13.dp` `SurfaceControl` blur, anchored directly above the right `Menu` circle (`pivotX = cardW - 28.dp, pivotY = cardH`, `260ms` `OvershootInterpolator(0.95f)` open / `170ms` `DecelerateInterpolator(1.6f)` close).
 
 When floating a 3-piece ColorOS 17 Liquid Glass bottom bar or flyout menu over a **`SurfaceView`** (Chromium `CompositorView`, ExoPlayer/Media3 video, camera preview, or MapView), HWUI's window-canvas `RenderEffect` / `OplusViewBackgroundRenderEffect` only samples the transparent hole punched by `SurfaceView`, turning the glass muddy gray with zero blur.
 
