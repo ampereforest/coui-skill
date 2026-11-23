@@ -58,6 +58,7 @@ COUI avoids sharp Material ripples (`indication = null`) and instead drives tact
 | **Switch Toggle** (`CouiSwitchMotion`) | `response = 0.4f`, `bounce = 0.3f` | Thumb moves across `44.dp` track while stretching to `1.3x` width at `p = 0.347` |
 | **Switch Drag / Attach** | `response = 0.3f / 0.4f`, `bounce = 0f / 0.2f` | Instant finger tracking (`bounce = 0f`), snappy magnetic attach (`bounce = 0.2f`) |
 | **Loading Switch** | `800ms` linear loop | Thumb shrinks to `0f`; `312°` rotating arc renders inside track while disabled |
+| **Auto-Hide Liquid Glass Bars (`Echo-Music` Pattern)** | `50.dp` directional scroll hysteresis (resets on direction flip); restore `spring(dampingRatio = 0.9f, stiffness = 500f)` (~`340ms`), hide `280ms` `Decelerate(1.6f)` | Slides top bar to `-(headerHeight + 12.dp)` and bottom dock to `+(barHeight + bottomInset + 8.dp)` while syncing `SurfaceControl` blur slots frame-by-frame to zero orphan blur |
 
 Never cancel a running spring mid-gesture with a hard jump—redirect `animateTo(target)` / `animateToFinalPosition(target)` so existing velocity carries smoothly across rapid taps or reversals.
 
