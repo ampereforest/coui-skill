@@ -362,6 +362,16 @@ Key physics constants (1:1 port of ColorOS 17 `COUIRecyclerView` / `SpringOverSc
 - **Reverse fling threshold:** `6000 px/s` (flings back through edge and hands leftover velocity to `LazyColumn`)
 - **Edge haptic:** `LocalView.current.performHapticFeedback(307)` on overscroll release (`dragTravel >= 10px`) or fling edge hit
 
+> **Android View-Based `RecyclerView` / `ListView` / `ScrollView` Equivalent:** Never set `OVER_SCROLL_NEVER` (which blocks fling edge absorption!). Set `View.OVER_SCROLL_ALWAYS` and wire a custom `EdgeEffect` subclass (`draw() -> false`) into `mTopGlow`/`mBottomGlow` implementing `getDistance()`, `onPullDistance()`, `onAbsorb(velocity)` (`56–116.dp` peak stretch into RK4 rebound over `~500–580ms`), and `onRelease()`, translating child views (`child.setTranslationY(overscrollY)`) cleanly + ROM haptic `307`.
+
+### 5.1 ColorOS 17 Thick `18.dp` Capsule Slider (`COUISeekBar`)
+
+Never ship thin Material 3 bar-thumb sliders on ColorOS 17 Settings screens. Render an **`18.dp`-tall** continuous capsule (`r = 9.dp`, zero gap around thumb):
+- **Inactive track:** `#E5E6EA` (Light) / `#2C2C2E` (Dark), full semicircular caps.
+- **Active fill:** `#007AFF` (Light) / `#1A8CFF` (Dark), extending continuously from `trackL` to `thumbCenterX + r` (wrapping the thumb in a `2.2.dp` blue halo even at `0%`).
+- **Circular white thumb:** `diameter = 13.6.dp` (`r = 6.8.dp`), `#FFFFFF` with soft ambient shadow (`0x26000000` Light / `0x38000000` Dark, `+0.7.dp` Y offset), positioned pixel-exact on touch travel (`trackSidePadding + fraction * trackWidth`).
+- **Haptics:** Fire ROM haptic **`308`** (`COUI_HAPTIC_SLIDER`) on step value changes while pressed/dragging.
+
 ---
 
 ## 6. ColorOS 17 Liquid Glass Floating Navigation Bar (`COUIBottomFloatingNavigationBar`), Floating Toolbar & Refractive Droplet Tab Bar
