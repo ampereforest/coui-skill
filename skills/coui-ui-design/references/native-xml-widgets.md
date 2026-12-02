@@ -138,7 +138,50 @@ When toggling a COUI switch reveals an inline segmented slider directly beneath 
 
 ---
 
-## 3. System APK Theme & SELinux Engineering Rules
+## 3. Native COUI Drop-Down Selector (`COUIMenuPreference` & `COUIPopupListWindow`)
+
+ColorOS 16/17 Settings never uses stock Android `Spinner` or `AlertDialog` radio popups for inline option pickers (such as **Default calling SIM**, **Screen refresh rate → Refresh Rate (`120 Hz` / `90 Hz`)**, or **Color mode**). Instead, it uses **`com.coui.appcompat.preference.COUIMenuPreference`** (or its subclass `com.oplus.settings.feature.display.RefreshRateMenuPreference`), which anchors a floating **`com.coui.appcompat.poplist.COUIPopupListWindow`** card directly to the preference row.
+
+### Exact Component Anatomy & Visual Spec
+- **Row Layout (`COUIPreference` base):**
+  - Left: Title (`?couiColorPrimaryNeutral`, 16sp Medium) + optional secondary summary.
+  - Right: Current selection assignment text (`setAssignment(CharSequence)`, secondary neutral tint `?couiColorSecondNeutral`, 14sp) immediately followed by the up/down double-chevron indicator drawable (kept intact whenever `setJump(...)` is NOT stripped to `null`).
+- **Anchored Popup (`COUIPopupListWindow`):**
+  - Elevated rounded surface (`20dp` squircle corners, `?couiColorSurfaceTop` / dark elevated `#2C2C2E`, subtle soft drop shadow) anchored to the trailing edge of the clicked preference row.
+  - Vertical list of concise option rows (`48dp` min height, `16dp` horizontal padding).
+  - Active option displays a trailing accent checkmark (`?couiColorPrimary`) and highlighted label; tapping any entry invokes `Preference.OnPreferenceChangeListener.onPreferenceChange(pref, entryValue)`, updates `setValue(entryValue)` + `setAssignment(displayLabel)`, and dismisses with spring fade-scale motion.
+
+### Native XML + Java/Kotlin Wiring Pattern
+```xml
+<com.coui.appcompat.preference.COUIMenuPreference
+    android:key="refresh_rate_setting"
+    android:title="@string/refresh_rate_title"
+    app:couiAssignment="@string/refresh_rate_120hz"
+    app:couiShowDivider="true" />
+```
+
+```kotlin
+// Populate entries & values (e.g., 120 Hz / 90 Hz without 60 Hz)
+menuPref.entries = arrayOf("120 Hz", "90 Hz")
+menuPref.entryValues = arrayOf("120", "90")
+menuPref.value = activeHz.toString()
+menuPref.assignment = "$activeHz Hz"
+menuPref.setOnPreferenceChangeListener { _, newValue ->
+    val hz = newValue.toString().toIntOrNull() ?: 120
+    applyRefreshRateSetting(hz)
+    menuPref.assignment = "$hz Hz"
+    true
+}
+```
+
+### Jetpack Compose Parity Pattern
+When building standalone COUI apps in Compose (such as `ONextBox` or custom Settings tools), replicate `COUIMenuPreference` + `COUIPopupListWindow` with:
+- A clickable `COUIPreferenceRow` showing trailing `assignment` text (`14.sp`, `onSurfaceVariant`) + `14.dp` double-chevron icon (`Icons.Rounded.UnfoldMore`).
+- An anchored `DropdownMenu` styled with `RoundedCornerShape(20.dp)`, `surfaceContainerHigh`, `shadowElevation = 12.dp`, `widthIn(min = 168.dp)`, and `DropdownMenuItem` rows showing a trailing `Check` icon (`primary` tint) for the currently active value.
+
+---
+
+## 4. System APK Theme & SELinux Engineering Rules
 
 - **Use ColorOS Theme Tokens, Never Hardcoded Hex in System XMLs:** Reference `?couiColorPrimaryNeutral`, `?couiColorPrimary`, `@style/couiTextAppearanceSmallButton`, and `coui_section_seekbar` dimens so Light, Dark AMOLED, and Wallpaper tinting work automatically.
 - **Preserving System APK Platform Signatures / Bind-Mounting:**
