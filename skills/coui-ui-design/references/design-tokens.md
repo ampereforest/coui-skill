@@ -19,7 +19,9 @@ ColorOS 17 uses an **inverted background hierarchy**: soft cool off-white page c
 | `oplusKawaseBlurPreset` | `OplusBlurParam[18]`: `[0]=3` (`QUALITY_KAWASE`), `[1]=2` (`MIRROR`), `[3]=4` (`GLOW_OVERLAY` `#99CDCDCD`/`#BFEEEEEE` SDR) or `5` (`GLOW_COLORDODGE`), `[16]=2` (`smoothCornerWeight`), Kawase dither `NoiseCoefficient=0.005f` | `OplusBlurParam[18]`: `[0]=3`, `[1]=2`, `[3]=2` (`OVERLAY` `#99262626` / `mixColor #99262626`), `[16]=2`, `PopupBlurRadiusPx=160` (`suqi8/coui` `MaterialBlur.kt`) | Native SurfaceFlinger & `OplusBlurManager` Kawase blur; in low-power mode cap blur at `min(r*0.5, 6.dp)` (`ONextBox`) |
 | `liquidGlassDropletLens` | Clear SDF refractive droplet (`bevelWidth = 8.dp`, `refractionHeight = 4.dp`, `dispersion = 0.04f`, `enableBackdropBlur = false`), dual-lobe `30°/210°` `2px` specular rim | Clear SDF refractive droplet (`bevelWidth = 8.dp`, `refractionHeight = 4.dp`, `dispersion = 0.04f`, `enableBackdropBlur = false`), dual-lobe `30°/210°` `2px` specular rim | Interactive `LiquidGlassTabBar` magnifying droplet indicator (`380ms` `OvershootInterpolator(1.1f)`, `<=22%` volume-preserving liquid stretch, `1.06x` drag bulge) |
 | `surface` (Dialog / Bottom Sheet) | `#FFFFFF` | `#1C1C1E` / `#1E1E1E` | Bottom sheet panels, modal dialogs (`coui_color_background_elevated`) |
-| `container` / `menuSurface` | `#FFFFFF` | `#333333` | Floating popups, dropdown menus (`coui_color_surface_top`) |
+| `container` / `menuSurface` | `#FFFFFF` (`CouiPresets.Light`) | `#242426`–`#333333` (`CouiPresets.Dark` `container = #333333`, elevated matte dark `#242426`–`#262629`) | Floating popups, dropdown & long-press context menus (`coui_color_surface_top`), `1px` hairline border `#14000000` Light / `#1FFFFFFF` Dark |
+| `darkMatteControl` (Homescreen Search / Shortcut Circles) | `#FFFFFF` + `1px` `#14000000` contour | `#1E1E20` / `#242426` matte + `1px` `#1EFFFFFF` hairline (ZERO fake glossy bevel/thick white rim) | Matte ColorOS 17 search bars, shortcut circles, and non-glass floating pills over `#000000` AMOLED |
+| `menuShadowLV4` (`CouiShadowDefaults.menu`) | `color = #30000000`, `elevation = 180.dp`, `lightY = -200.dp`, `lightZ = 10000.dp`, `lightRadius = 2000.dp` (API <34: `12.dp`, `alpha=0.12f`, `y=+3.dp`) | `color = #96000000`, `elevation = 36.dp`, `lightY = -1500.dp`, `lightZ = 10000.dp`, `lightRadius = 12000.dp` (API <34: `12.dp`, `alpha=0.24f`, `y=+3.dp`) | Soft diffused ambient shadow on `28.dp` floating COUI popup/context menus |
 | `pressed` / `surfaceContainerHigh` | `#E8E9EB` | `#2C2C2E` / `#33FFFFFF` | List row press tint (`coui_color_card_pressed`) & `"You might be looking for"` footer |
 | `accent` (COUI Blue — `CouiColor.Day/Night`) | `#0080FF` (Settings 17) / `#0066FF` (`coui_color_blue`) | `#1A8CFF` (Settings 17) / `#247CFF` (`_dark`) | Checked `Switch` track, primary CTA, borderless inline actions (`Copy`) |
 | `accentOnSurface` | `#0080FF` / `#0066FF` | `#5C9DFF` | Theme-tinted links & icons inside dark cards |
@@ -70,7 +72,7 @@ Never mix circular `RoundedCornerShape` on primary surfaces—always use `Contin
 | Dual-column Hero Card (e.g., SIM 1 / SIM 2) | `20.dp` continuous | `12.dp` horizontal gap between paired cards |
 | Dialogs & Floating Modals | `24.dp`–`28.dp` continuous | Floating bottom dialogs inset `16.dp` horizontally |
 | Bottom Sheet Top Corners | `28.dp` continuous | `coui_panel_os_16_1_radius_28_dp` |
-| Popup Menus / Dropdowns | `16.dp` continuous | `coui_popup_list_window_os_16_1_radius_16_dp` |
+| Popup Menus / Context Menus (`COUI-Kit`) | `28.dp` continuous (`CouiMenuDefaults.shape = CouiShape(28.dp)`) | `widthIn(160.dp..256.dp)` (up to `300.dp` for media/image context menus), `8.dp` vertical padding, `40–46.dp` item height, `20.dp` leading icon + `12.dp` gap, `1.dp` group divider (`5.dp` gap); legacy OS 16.1 dropdown fallback `16.dp` |
 | Buttons, Chips, Floating Docks | `ContinuousCapsule` (`50%`) | `coui_btn_large_height_min = 44.dp–46.dp` |
 | TopBar Liquid Glass Back Button | `CircleShape` (`46.dp`) | `Kyant0/AndroidLiquidGlass` (`drawBackdrop`): `Color(0xB8F6F7F9)` light / `Color(0x28FFFFFF)` dark fill, `0.75.dp` `HighlightStyle.Default` specular rim, `18.dp` radius (`5.dp` Y offset) diffuse ambient shadow, `24.dp`–`25.dp` wide-winged `1.65.dp`-stroke arrow |
 
@@ -112,6 +114,7 @@ TextStyle(
 | Preference Row Title | `16.sp` | `Medium` (`500`) | `onSurface` (never append inline colored status pills beside row titles) |
 | Preference Summary | `13.sp` | `Normal` (`400`) | `#8C8C8C` light / `#73FFFFFF` dark, `2.dp` below title |
 | Trailing Value / Action | `14.sp` | `Normal` (value) / `Medium` (action) | `#8C8C8C` for passive status (`Off`, `80%`), `#0080FF` for borderless inline actions (`Copy`) |
+| Menu Item Typography (`CouiTypography.menuItem`) | `14.sp`–`15.sp` | `Medium` (`500`) | `lineHeight = 20.sp`, `letterSpacing = 0.1.sp`, `#E6000000` Light / `#E6FFFFFF` Dark (`0.38f` disabled), paired with `20.dp` leading icon + `12.dp` spacing |
 | Pill Button Label | `16.sp` | `Medium` (`500`) | Centered in `ContinuousCapsule` (`minHeight = 46.dp`) |
 
 ---

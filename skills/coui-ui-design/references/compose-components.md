@@ -575,6 +575,32 @@ When floating a 3-piece ColorOS 17 Liquid Glass bottom bar or flyout menu over a
    - Animate the frosted glass droplet strictly during active press/horizontal drag and fade it cleanly back to `0f` on release.
 3. **Bottom-Right Anchored ColorOS 17 Glass Flyout Menu:**
    - Render a `232.dp`-wide `20.dp` squircle frosted glass card (`0xC4FFFFFF` Light / `0xC6202024` Dark + dedicated `13.dp` `SurfaceControl` blur slot) positioned `10.dp` above the detached bottom-right `Menu` circle (`16.dp` end margin).
+
+---
+
+## 7. `COUI-Kit` Floating Popup & Long-Press Context Menu Blueprint (`com.itos.coui.menu`)
+
+Directly synthesized from `ItosEO/COUI-Kit` (`Menu.kt`, `CouiMenuStyle.kt`, `CouiMenuMotion.kt`, `CouiShadow.kt`, `CouiMenuEdge.kt`):
+
+### 7.1 Physical Geometry, Surface & Spacing
+- **Outer Container:** `CouiShape(28.dp)` (`28.dp` continuous squircle corners), `CouiMenuContentVerticalPadding = 8.dp`, `widthIn(min = 160.dp, max = 256.dp)` for compact dropdowns (expand to `280.dp–312.dp` when hosting a media/image preview header in long-press context menus).
+- **Matte / Elevated Surface & Hairline Contour (Light & Dark):**
+  - **Light:** `#FFFFFF` (or `#FBFBFD`) container, `1px`–`0.75.dp` `#14000000` hairline border, `CouiShadowDefaults.menu(dark = false)` (`color=#30000000`, `12.dp` diffuse shadow on API <34 or View `ALPHA_8` drop shadow).
+  - **Dark:** `#242426`–`#333333` matte elevated surface, `1px`–`0.75.dp` `#1FFFFFFF` hairline border, `CouiShadowDefaults.menu(dark = true)` (`color=#96000000`). **Zero** glossy bevel rims or Material You wallpaper tinting (`themeTint = Color.Transparent`).
+- **Menu Rows (`CouiMenuItem`):**
+  - `minHeight = 40.dp–46.dp`, outer row highlight inset `horizontal = 8.dp, vertical = 1.5.dp`, inner content padding `horizontal = 12.dp, vertical = 8.dp` (yielding `20.dp` visual left/right text margin).
+  - **Leading Icon:** `20.dp` crisp vector (`CouiIcons` or Fluent 24-regular `VectorDrawable`), `12.dp` horizontal gap to label, tinted to `onSurface` (`#E6000000` Light / `#E6FFFFFF` Dark; `0.38f` alpha when disabled).
+  - **Label:** `14.sp–15.sp` `FontWeight.Medium`, `lineHeight = 20.sp`, `letterSpacing = 0.1.sp`, single-line ellipsis.
+  - **Row Press State:** Rounded pill highlight (`CouiShape(12.dp..14.dp)` or `CouiMenuDefaults.itemShape`), `#0F000000` Light / `#16FFFFFF` Dark (zero rectangular Material ripple!).
+  - **Group Divider:** `1.dp` hairline (`#14000000` Light / `#1FFFFFFF` Dark), `CouiMenuDividerGap = 5.dp` top & bottom spacing, inset `16.dp–20.dp` horizontally.
+- **3-Channel Spring Open / Dismiss Motion (`CouiMenuMotion.kt`):**
+  - **Open:** `scale` `response=0.40f, bounce=0.20f` (`damping=0.80f, stiffness≈247`), `opacity` `response=0.27f, bounce=0f`, `path` `response=0.29f, bounce=0.13f` (cubic Bézier arc from touch anchor to panel center).
+  - **Dismiss:** `scale` `response=0.21f, bounce=0f`, `opacity` `response=0.23f, bounce=0f`, `path` `response=0.26f, bounce=0f` (zero overshoot). Always keep the popup/dialog alive until exit animation finishes (`if (visible || motion.visible)`).
+- **Android View / Dialog Context Menu Equivalent (e.g., Chromium `ContextMenuDialog`):**
+  - Replace stock Material `ListView`/`LinearLayout` popup backgrounds with a `28.dp` rounded `GradientDrawable` (`#FFFFFF` + `1px` `#14000000` stroke Light / `#242426` + `1px` `#1FFFFFFF` stroke Dark), `8.dp` vertical container padding, `20.dp` leading Fluent `VectorDrawable` icons (`12.dp` end margin) per menu row, rounded `14.dp` state-list press selector, `1px` inset group dividers, soft `18.dp` elevation shadow (`outlineAmbientShadowColor`/`outlineSpotShadowColor` `#28000000` Light / `#80000000` Dark), and animate the popup container on attach/dismiss using `scaleX/Y 0.86f -> 1.0f` (`240ms`, `OvershootInterpolator(0.85f)`) + `alpha 0f -> 1f` (`160ms`, `DecelerateInterpolator(1.6f)`) + `translationY 10dp -> 0dp` on open, and `scaleX/Y -> 0.90f` + `alpha -> 0f` (`150ms`, `PathInterpolator(0.3f, 0f, 0.8f, 1f)`) on dismiss.
+
+### 7.2 Dark Mode Matte Controls (`CouiSearchBarDefaults` & Homescreen Shortcuts)
+- On `#000000` AMOLED screens without a live backdrop behind them, style search capsules (`surfaceHeight = 40.dp–48.dp`, `CouiCapsuleShape`, `20.dp` leading search icon) and circular shortcut buttons with **clean matte surfaces** (`#1E1E20` / `#242426`) and a subtle `1px`–`0.75.dp` `#1EFFFFFF` hairline border — **never** glossy bevel strokes, inner bright rims, or fake glass gradients.
    - Pivot open/close animations at `(cardWidth - 28.dp, cardHeight)` (directly from the `Menu` circle center): open `0.64 → 1.0` over `260ms` with `OvershootInterpolator(0.95f)`; close `1.0 → 0.76` over `170ms` with `DecelerateInterpolator(1.6f)`.
 4. **R8-Safe Scroll-Under Settings Top-Bar Blur & Seamless Status Bar (View/XML Injection):**
    - When restyling an R8-obfuscated Material `CoordinatorLayout` + `AppBarLayout` Settings screen into ColorOS 17:
