@@ -181,7 +181,31 @@ When building standalone COUI apps in Compose (such as `ONextBox` or custom Sett
 
 ---
 
-## 4. System APK Theme & SELinux Engineering Rules
+## 4. COUI 17 Input Dialogs & Stacked Capsule Action Bars (`suqi8/coui` + Native `COUIAlertDialogBuilder`)
+
+ColorOS 17 Settings & Camera input prompts (e.g., **Device name**, **Custom device names**) pair a rounded undecorated COUI card input (`COUICardSingleInputView` / `COUIInputView` — Compose parity `InputView` in `suqi8/coui`) with COUI 17's dynamic capsule action bar (`COUIButtonBarLayout` — Compose parity `DialogButtonBar` in `suqi8/coui`).
+
+### Exact Component Anatomy (`suqi8/coui` `InputView.kt` + `DialogButtonBar.kt`)
+- **Dialog Panel (`DialogContentLayout` / `COUIAlertDialogBuilder`):**
+  - `28dp` continuous squircle panel (`?couiColorSurfaceTop`, dark `#242426` / `#2C2C2E`), centered or bottom-anchored with `16dp` horizontal outer margin, `24dp` title top padding, `18sp` SemiBold centered title (`?couiColorPrimaryNeutral`).
+- **Card Input (`COUIInputView` / `InputView`):**
+  - Undecorated single-line `15sp` text field (`COUIEditText MODE_BACKGROUND_NO_LINE` — **zero bottom underline, zero harsh stroke**), seated inside a `16dp`–`24dp` squircle card (`?couiColorCardBackground` / `#18FFFFFF` dark surface) with `16dp` horizontal padding.
+  - Inline trailing **`×` quick-clear** button (visible only while focused & non-empty) and live **`length/max`** counter (`12sp`, `?couiColorHintNeutral`, flashes `?couiColorError` when hitting `maxCount`).
+  - Optional error caption sits **below** the input card (`10sp`, `?couiColorError`, `4dp` top padding) with 217ms fade-in / 283ms fade-out + COUI horizontal error shake.
+- **Dynamic Capsule Action Bar (`COUIButtonBarLayout` / `DialogButtonBar`):**
+  - Renders three filled capsule buttons (`48dp` height, `Capsule` shape, `16dp` panel edge inset, `8dp` inter-button gap).
+  - **Auto-Stack Rule:** stays side-by-side **only** when there are exactly 2 buttons and both labels fit; with **3 buttons** (e.g., `Reset` / `Save` / `Cancel`) or narrow widths, it automatically stacks vertically (`COUIButtonBarLayout.resortButton`).
+  - **Recommended Primary Action:** pass `isRecommend = true` (`COUIAlertDialogBuilder.setPositiveButton(text, listener, true)` / `DialogButtonBarAction(recommended = true)`) to promote the primary action (`Save`) to the opaque theme accent capsule (`?couiColorPrimary` fill + white `buttonL` text), keeping secondary/cancel buttons translucent neutral and optional destructive/reset neutral slots distinct.
+
+### Runtime System APK Injection Pattern (R8-Safe, Zero XML Inflation Required)
+When injecting a preference row and native COUI input dialog into an R8-obfuscated ColorOS 17 system APK (such as `OplusCamera > Settings > General`):
+1. Instantiate `com.coui.appcompat.preference.COUIJumpPreference(context)` and insert it into the target `COUIPreferenceCategory` using `order = anchorPref.order - 5` so it shares the **exact same grouped squircle card** and automatic `0.33dp` divider directly above the anchor row (`About Camera`).
+2. Whitelist the synthetic preference key inside the fragment's support-key filter (e.g., `CameraSettingActivityFragment` category pruner) so config-driven pruning never strips the injected row.
+3. Open `com.coui.appcompat.dialog.a` (`COUIAlertDialogBuilder`, keeping native `setTitle`, `setPositiveButton(text, listener, true)`, `setNeutralButton`, `setNegativeButton`, `setView`, `show`) so Dark Mode, IME inset lift, COUI spring dismiss, and `COUIButtonBarLayout` stacking work 1:1 natively.
+
+---
+
+## 5. System APK Theme & SELinux Engineering Rules
 
 - **Use ColorOS Theme Tokens, Never Hardcoded Hex in System XMLs:** Reference `?couiColorPrimaryNeutral`, `?couiColorPrimary`, `@style/couiTextAppearanceSmallButton`, and `coui_section_seekbar` dimens so Light, Dark AMOLED, and Wallpaper tinting work automatically.
 - **Preserving System APK Platform Signatures / Bind-Mounting:**
