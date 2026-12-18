@@ -88,11 +88,17 @@ Never mix circular `RoundedCornerShape` on primary surfaces—always use `Contin
 - **Internal dividers:** `1.dp` `#14000000` (light) / `#24FFFFFF` (dark), inset `16.dp` horizontally to align cleanly with row text
 - **Detail TopBar height:** `64.dp` below `WindowInsets.statusBars`, overlaid as a sibling above the `Modifier.layerBackdrop(backdrop)` scrollable container with a translucent vertical gradient scrim so cards glide and refract underneath the `46.dp` Liquid Glass back button
 
+- **Settings category & search progressive-blur tokens (ColorOS 17 `Settings.apk`):**
+  - `coui_color_background_with_card`: `#FFF0F1F2` Light / `#FF000000` Dark
+  - `homepage_appbar_blur_extra_height`: `14.0.dp` (apron below collapsed AppBar / search bar; default `AppBarBlurOverlayView` scroll-driven extra height `24.0.dp`; fade threshold `30.0.dp`)
+  - `AppBarBlurParams`: `startBlurRadius = 30.0f` (`sigma = radius / 3`), `endBlurRadius = 0.0f`, `gradientBlurSpeed = 3.0f` (`ratio = 1 - pow(1 - linear, 3.0)`), Light `GradientBackgroundDrawable` stops `pos=[0.0, 0.4, 1.0]` / `alpha=[0.0, 0.7, 1.0]`, Dark stops `pos=[0.0, 1.0]` / `alpha=[0.0, 0.4]` (for rich web `SurfaceView` overlays, cap translucent gradient top at `0x4DFFFFFF` `~30%` Light / `0x70000000` `~44%` Dark so scrolled content stays clearly visible underneath)
+  - `COUISearchBar` (`mMaterialType = 0`, `TYPE_FRAMEWORK_TOP_BAR_BLUR`): row `52.0.dp`, capsule `40.0.dp`, corner `18.0.dp`–`20.0.dp`, horizontal padding `16.0.dp`, text `15.0.sp` (`includeFontPadding = false`), `search_view_window_mask = #00000000` Light / `#B3000000` Dark, `coui_search_bar_no_blur_solid = #64FFFFFF`, `coui_searchview_hint_bg_color_normal_{light,dark} = #0D000000 / #26FFFFFF`
+
 ---
 
 ## 3. Typography Scale
 
-Always preserve font padding & clean single-line alignment on COUI rows:
+Always prefer ColorOS system OplusSans (`sys-sans-en` -> `SysSans-En-Regular.ttf` / `sans-serif` -> `SysFont-Regular.ttf` on ColorOS 17) and clean single-line alignment on COUI rows:
 
 ```kotlin
 TextStyle(
